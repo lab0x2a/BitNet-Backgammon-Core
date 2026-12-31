@@ -10,7 +10,8 @@ from unittest.mock import patch
 
 import sentencepiece
 import torch
-from transformers import BitNetConfig, BitNetForCausalLM, LlamaTokenizer
+from transformers import BitNetConfig, BitNetForCausalLM, PreTrainedTokenizerFast
+from tokenizers import Tokenizer, models, pre_tokenizers
 from safetensors.torch import load_file
 
 from bitnet_backgammon_core import SQLiteStore, Table, engine, export_training
@@ -43,7 +44,16 @@ def run(root):
         hard_vocab_limit=False,
         minloglevel=2,
     )
-    tok = LlamaTokenizer(vocab_file=str(base / "tokenizer.model"), legacy=True)
+    sp = sentencepiece.SentencePieceProcessor(model_file=str(base / "tokenizer.model"))
+    backend = Tokenizer(
+        models.WordLevel(
+            {sp.id_to_piece(i): i for i in range(len(sp))}, unk_token="<unk>"
+        )
+    )
+    backend.pre_tokenizer = pre_tokenizers.Whitespace()
+    tok = PreTrainedTokenizerFast(
+        tokenizer_object=backend, unk_token="<unk>", bos_token="<s>", eos_token="</s>"
+    )
     tok.chat_template = "{{ bos_token }}{{ messages[0]['content'] }} Answer:"
     tok.save_pretrained(base)
     BitNetForCausalLM(

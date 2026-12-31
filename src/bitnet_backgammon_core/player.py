@@ -52,6 +52,17 @@ class Player:
         # Use a prefix tree for large rolls. Every leaf is a full engine ID.
         while len(pool) > 26:
             keys = list(dict.fromkeys(m[depth] for _, m in pool))
+            if len(keys) > 26:
+                # At most 15 occupied sources per die. Preserve the original
+                # sequence indices and revisit this depth after choosing a die.
+                dice_options = list(dict.fromkeys(step[2] for step in keys))
+                selected = self.pick(
+                    base + "Select the die to play first.",
+                    [f"Die {die}" for die in dice_options],
+                )
+                die = dice_options[selected]
+                pool = [(i, m) for i, m in pool if m[depth][2] == die]
+                continue
             if len(keys) > 1:
                 options = [notation((step,)) for step in keys]
                 selected = self.pick(
@@ -70,6 +81,8 @@ class Player:
         ][0]
 
     def pick(self, prompt, options):
+        if not 1 <= len(options) <= 26:
+            raise ValueError("Expected 1 to 26 letter choices")
         menu = "\n".join(f"{c} {m}" for c, m in zip(string.ascii_uppercase, options))
         answer = self.ask(
             prompt + " Reply with its letter ID only.\n" + menu, len(options), "move"

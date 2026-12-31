@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- Split oversized first-step menus by die, preserving every original engine ID and the A–Z inference interface. Trainer reconstruction follows the same path.
+- Gate releases on compatibility tests, dependency checks and CodeQL scans. Verify Sigstore signatures, checksums and build provenance before publication.
+
 ## 0.2.2
 
 - Include the optional CPU training library in Core and distribute it as a second Python module.

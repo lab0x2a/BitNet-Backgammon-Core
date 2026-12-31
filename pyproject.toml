@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bitnet-backgammon-core"
-version = "0.2.2"
+version = "0.2.3"
 description = "Embeddable backgammon rules, BitNet player and replayable matches"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,7 +14,7 @@ license-files = ["LICENSE"]
 Repository = "https://github.com/lab0x2a/BitNet-Backgammon-Core"
 
 [project.optional-dependencies]
-trainer = ["torch>=2.6,<3", "transformers>=4.57,<5", "safetensors>=0.5", "sentencepiece>=0.2", "pyyaml>=6"]
+trainer = ["torch==2.16.0", "transformers==5.27.1", "safetensors==0.8.0", "sentencepiece==0.2.3", "pyyaml==6.0.3"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

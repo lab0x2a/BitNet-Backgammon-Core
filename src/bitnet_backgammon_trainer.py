@@ -14,7 +14,7 @@ import tempfile
 
 from bitnet_backgammon_core import Player, engine
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 
 def _canonical(value):
@@ -132,6 +132,11 @@ def examples(stream):
             while len(pool) > 26:
                 keys = list(dict.fromkeys(moves[j][depth] for j in pool))
                 step = moves[idx][depth]
+                if len(keys) > 26:
+                    dice_options = list(dict.fromkeys(key[2] for key in keys))
+                    answers.append(dice_options.index(step[2]))
+                    pool = [j for j in pool if moves[j][depth][2] == step[2]]
+                    continue
                 if len(keys) > 1:
                     answers.append(keys.index(step))
                     pool = [j for j in pool if moves[j][depth] == step]
@@ -187,6 +192,7 @@ def _inputs(tokenizer, prompt, count):
         [{"role": "user", "content": prompt}],
         add_generation_prompt=True,
         return_tensors="pt",
+        return_dict=False,
     )
     choices = [
         tokenizer.encode(chr(65 + i), add_special_tokens=False) for i in range(count)
@@ -326,6 +332,8 @@ def fit(base, stream, output, *, rank=4, lr=0.001, epochs=1, seed=0, heldout=Non
         output / "merged", safe_serialization=True, max_shard_size="6GB"
     )
     tokenizer.save_pretrained(output / "merged")
+    if (base / "tokenizer.model").is_file():
+        shutil.copyfile(base / "tokenizer.model", output / "merged/tokenizer.model")
     report = dict(
         **metrics,
         steps=steps,
