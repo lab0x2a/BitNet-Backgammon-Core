@@ -29,13 +29,15 @@ Implement [Store](../src/bitnet_backgammon_core/interfaces.py) with string-keyed
 
 ## Consumer builds
 
-Place the reviewed wheel in a trusted wheelhouse. Pin `bitnet-backgammon-core==0.1.0` in the build requirements. In the Windows build environment run `python -m pip install --no-index --find-links wheelhouse bitnet-backgammon-core==0.1.0` before PyInstaller. Use ordinary imports in the application so PyInstaller includes Core in its existing one-file build. Keep native loading and weights in Windows.
+For a single-file build, vendor the v0.1.1 release asset `bitnet_backgammon_core.py` alongside the importing application module. Verify its checksum before bundling. Import `Table`, `History`, `Player`, `engine`, `player`, `Generate`, `Store` and `SQLiteStore` directly from `bitnet_backgammon_core`. The standalone engine and player names reference the same module. Keep using the package if your host relies on nested module imports. SQLite loads only when constructing SQLiteStore.
+
+Place the reviewed wheel in a trusted wheelhouse. Pin `bitnet-backgammon-core==0.1.1` in the build requirements. In the Windows build environment run `python -m pip install --no-index --find-links wheelhouse bitnet-backgammon-core==0.1.1` before PyInstaller. Use ordinary imports in the application so PyInstaller includes Core in its existing one-file build. Keep native loading and weights in Windows.
 
 For Web, include the wheel during image construction, for example
 
 ```dockerfile
 COPY wheelhouse/ /tmp/wheels/
-RUN python -m pip install --no-index --find-links=/tmp/wheels bitnet-backgammon-core==0.1.0
+RUN python -m pip install --no-index --find-links=/tmp/wheels bitnet-backgammon-core==0.1.1
 ```
 
 Web supplies authenticated tenant mapping, storage, request concurrency and inference scheduling. Both hosts run from bundled code offline without a separate Core process.

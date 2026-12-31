@@ -1,11 +1,13 @@
-import sqlite3
 from .. import engine as e
 from ..history import History
 
 
 class SQLiteStore:
     def __init__(self, path=":memory:"):
+        import sqlite3
+
         self.db = sqlite3.connect(path)
+        self.db.row_factory = sqlite3.Row
         try:
             self._prepare(self.db)
         except Exception:
@@ -16,7 +18,6 @@ class SQLiteStore:
         self.db.close()
 
     def _prepare(self, db):
-        db.row_factory = sqlite3.Row
         db.executescript("""
         CREATE TABLE IF NOT EXISTS games(
           id INTEGER PRIMARY KEY, model TEXT, enabled INTEGER, starter INTEGER,

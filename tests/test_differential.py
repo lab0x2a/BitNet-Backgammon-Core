@@ -109,8 +109,7 @@ def capture(e, ai, factory, folder):
 
 class Differential(unittest.TestCase):
     def test_windows(self):
-        from bitnet_backgammon_core import engine, player, Table
-        from bitnet_backgammon_core.adapters.sqlite import SQLiteStore
+        from bitnet_backgammon_core import engine, player, Table, SQLiteStore
 
         def factory(folder, generate):
             store = SQLiteStore()

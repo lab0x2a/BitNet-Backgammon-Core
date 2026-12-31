@@ -5,8 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from bitnet_backgammon_core import Table, History, engine
-from bitnet_backgammon_core.adapters.sqlite import SQLiteStore
+from bitnet_backgammon_core import Table, History, engine, SQLiteStore
 
 
 class Adapters(unittest.TestCase):

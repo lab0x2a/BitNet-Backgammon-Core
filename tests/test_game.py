@@ -4,8 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from bitnet_backgammon_core import engine as e, player as ai, Table
-from bitnet_backgammon_core.adapters.sqlite import SQLiteStore
+from bitnet_backgammon_core import engine as e, player as ai, Table, SQLiteStore
 
 MODEL = "mock"
 

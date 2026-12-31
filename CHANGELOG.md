@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Added a standalone Python module with an embedded GPLv3 license and optional SQLite support.
+- Exposed the same top-level imports in the package and standalone module. Existing package imports remain supported.
+- Run the compatibility suite against both distributions. Game rules, prompts and replay formats are unchanged.
+
 ## 0.1.0 — release candidate
 
 - Extracted Windows v1.0.3 rules, replayable matches, BitNet decision prompts, conversation and model-specific experience.
