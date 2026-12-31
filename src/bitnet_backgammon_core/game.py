@@ -5,6 +5,16 @@ from .history import History
 from .learning import learning_report
 
 
+def _experience(enabled, experience_enabled):
+    if experience_enabled is None:
+        return True if enabled is None else enabled
+    if type(experience_enabled) is not bool:
+        raise TypeError("experience_enabled must be a boolean")
+    if enabled is not None and enabled != experience_enabled:
+        raise ValueError("Conflicting experience settings")
+    return experience_enabled
+
+
 class Table:
     def __init__(
         self,
@@ -12,18 +22,39 @@ class Table:
         generate: Generate,
         model: str,
         *,
-        enabled=True,
+        enabled=None,
+        experience_enabled=None,
+        training_enabled=False,
         length=1,
         match_mode="games",
     ):
         self.h = History(store)
         self.model = model
         self.player = ai.Player(generate, self.log)
-        self.resume(enabled, length, match_mode)
+        self.resume(
+            enabled,
+            length,
+            match_mode,
+            experience_enabled=experience_enabled,
+            training_enabled=training_enabled,
+        )
 
-    def resume(self, enabled=True, length=1, match_mode="games"):
+    def resume(
+        self,
+        enabled=None,
+        length=1,
+        match_mode="games",
+        *,
+        experience_enabled=None,
+        training_enabled=False,
+    ):
+        enabled = _experience(enabled, experience_enabled)
         latest = self.h.store.latest() or self.h.start(
-            self.model, enabled, length, match_mode=match_mode
+            self.model,
+            enabled,
+            length,
+            match_mode=match_mode,
+            training_enabled=training_enabled,
         )
         frames = self.h.frames(latest)
         self.game = latest
@@ -147,12 +178,46 @@ class Table:
     def forget(self):
         self.h.forget()
 
-    def new(self, *, enabled=True, length=1, match_mode="games"):
+    @property
+    def experience_enabled(self):
+        return bool(self.game["enabled"])
+
+    @property
+    def training_enabled(self):
+        return (
+            getattr(self.h.store, "supports_training", False) is True
+            and self.h.store.latest()["training_enabled"] == 1
+        )
+
+    def withdraw_training(self):
+        """Revoke all existing contributions in this player store, including the current game."""
+        if getattr(self.h.store, "supports_training", False) is not True:
+            raise TypeError("Withdrawal requires a TrainingStore")
+        self.h.store.withdraw_training()
+
+    def new(
+        self,
+        *,
+        enabled=None,
+        experience_enabled=None,
+        training_enabled=None,
+        length=1,
+        match_mode="games",
+    ):
+        enabled = _experience(enabled, experience_enabled)
         if not self.state["winner"]:
             raise ValueError("Finish this game first")
         match = self.h.match(self.game)
         if match["finished"]:
-            self.h.start(self.model, enabled, length, match_mode=match_mode)
+            self.h.start(
+                self.model,
+                enabled,
+                length,
+                match_mode=match_mode,
+                training_enabled=(
+                    False if training_enabled is None else training_enabled
+                ),
+            )
         else:
             self.h.start(
                 self.model,
@@ -160,6 +225,11 @@ class Table:
                 match["length"],
                 self.game["match_id"],
                 match_mode=match["mode"],
+                training_enabled=(
+                    self.training_enabled
+                    if training_enabled is None
+                    else training_enabled
+                ),
             )
         self.resume()
 
@@ -172,6 +242,8 @@ class Table:
                 **self.state,
                 **self.h.stats(self.game["id"]),
                 enabled=self.game["enabled"],
+                experience_enabled=self.experience_enabled,
+                training_enabled=self.training_enabled,
                 ply=self.ply,
                 moves=self.moves() if self.state["side"] == 1 else [],
                 match=self.h.match(self.game),

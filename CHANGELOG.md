@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Separate personal experience from opt-in training contributions. All older games default to ineligible.
+- Export validated games as de-identified JSON Lines with a versioned schema. Allow withdrawal without deleting replay history.
+
+
 ## 0.2.0
 
 - Aggregate model-specific outcomes for identical and similar historical turns without scoring current options.

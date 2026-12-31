@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BitNet Backgammon game v1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "bitnet-backgammon.game.v1"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "experience_enabled": {
+      "type": "boolean"
+    },
+    "winner": {
+      "enum": [
+        -1,
+        1
+      ]
+    },
+    "points": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/turn"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "schema",
+    "generation",
+    "experience_enabled",
+    "winner",
+    "points",
+    "turns"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "board": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": -15,
+        "maximum": 15
+      },
+      "minItems": 26,
+      "maxItems": 26
+    },
+    "move": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25
+          },
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          }
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 4
+    },
+    "turn": {
+      "type": "object",
+      "properties": {
+        "side": {
+          "enum": [
+            -1,
+            1
+          ]
+        },
+        "actor": {
+          "enum": [
+            "bitnet",
+            "external",
+            "pass"
+          ]
+        },
+        "board": {
+          "$ref": "#/$defs/board"
+        },
+        "dice": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "legal_moves": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/move"
+          },
+          "minItems": 1
+        },
+        "choice": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "move": {
+          "$ref": "#/$defs/move"
+        },
+        "after": {
+          "$ref": "#/$defs/board"
+        }
+      },
+      "required": [
+        "side",
+        "actor",
+        "board",
+        "dice",
+        "legal_moves",
+        "choice",
+        "move",
+        "after"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

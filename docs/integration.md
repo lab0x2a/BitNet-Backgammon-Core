@@ -16,6 +16,10 @@ Supply a callable `generate(prompt, count) -> str`. For 1–26 constrain generat
 
 Each attempt logs kind, elapsed milliseconds, raw reply or exception text and validity. Protect these records as player data. Three invalid responses raise ValueError after corrective prompts. Adapter exceptions propagate immediately for moves. Conversation errors appear as Chat error messages. A banter failure leaves an already committed play intact. Echo suppression can discard a valid free-text response. Metrics include only move attempts, with average latency rounded to the nearest millisecond, halves up.
 
+## Training contributions
+
+Use the independent settings and [TrainingStore contract](training.md) for local JSON Lines export. Existing enabled arguments still control personal experience. Contribution defaults off. Reopening a game respects its saved flags.
+
 ## Storage
 
 Implement [Store](../src/bitnet_backgammon_core/interfaces.py) with string-keyed rows. IDs increase within a player. Preserve JSON arrays, including Python json.dumps spacing for move equality.
@@ -41,15 +45,15 @@ Older adapters retain the original memory retrieval behavior and can run the pai
 
 ## Consumer builds
 
-For a single-file build, vendor the v0.2.0 standalone file `bitnet_backgammon_core.py` alongside the importing application module. Verify its checksum before bundling. Import `Table`, `History`, `Player`, `engine`, `player`, `Generate`, `Store` and `SQLiteStore` directly from `bitnet_backgammon_core`. The standalone engine and player names reference the same module. Keep using the package if your host relies on nested module imports. SQLite loads only when constructing SQLiteStore.
+For a single-file build, vendor the v0.2.1 standalone file `bitnet_backgammon_core.py` alongside the importing application module. Verify its checksum before bundling. Import `Table`, `History`, `Player`, `engine`, `player`, `Generate`, `Store` and `SQLiteStore` directly from `bitnet_backgammon_core`. The standalone engine and player names reference the same module. Keep using the package if your host relies on nested module imports. SQLite loads only when constructing SQLiteStore.
 
-Place the reviewed wheel in a trusted wheelhouse. Pin `bitnet-backgammon-core==0.2.0` in the build requirements. In the Windows build environment run `python -m pip install --no-index --find-links wheelhouse bitnet-backgammon-core==0.2.0` before PyInstaller. Use ordinary imports in the application so PyInstaller includes Core in its existing one-file build. Keep native loading and weights in Windows.
+Place the reviewed wheel in a trusted wheelhouse. Pin `bitnet-backgammon-core==0.2.1` in the build requirements. In the Windows build environment run `python -m pip install --no-index --find-links wheelhouse bitnet-backgammon-core==0.2.1` before PyInstaller. Use ordinary imports in the application so PyInstaller includes Core in its existing one-file build. Keep native loading and weights in Windows.
 
 For Web, include the wheel during image construction, for example
 
 ```dockerfile
 COPY wheelhouse/ /tmp/wheels/
-RUN python -m pip install --no-index --find-links=/tmp/wheels bitnet-backgammon-core==0.2.0
+RUN python -m pip install --no-index --find-links=/tmp/wheels bitnet-backgammon-core==0.2.1
 ```
 
 Web supplies authenticated tenant mapping, storage, request concurrency and inference scheduling. Both hosts run from bundled code offline without a separate Core process.

@@ -5,6 +5,7 @@ from ..history import History
 
 class SQLiteStore:
     supports_learning = True
+    supports_training = True
 
     def __init__(self, path=":memory:"):
         import sqlite3
@@ -32,6 +33,8 @@ class SQLiteStore:
         CREATE TABLE IF NOT EXISTS calls(
           game INTEGER, ply INTEGER, kind TEXT, ms INTEGER, reply TEXT, valid INTEGER);
         CREATE INDEX IF NOT EXISTS black_dice ON turns(dice,game,ply) WHERE side=-1;
+        CREATE INDEX IF NOT EXISTS white_training_calls ON calls(game,ply)
+          WHERE kind='self_play_white' AND valid=1;
         CREATE TABLE IF NOT EXISTS retrievals(
           game INTEGER, ply INTEGER, used INTEGER NOT NULL, PRIMARY KEY(game,ply));
         """)
@@ -64,6 +67,33 @@ class SQLiteStore:
                     "DEFAULT 'games' CHECK (match_mode IN ('games','points'))"
                 )
 
+        if "training_enabled" not in columns:
+            db.execute(
+                "ALTER TABLE games ADD COLUMN training_enabled INTEGER NOT NULL DEFAULT 0 CHECK(training_enabled IN (0,1))"
+            )
+
+    def withdraw_training(self):
+        with self.db:
+            self.db.execute(
+                "UPDATE games SET training_enabled=0 WHERE training_enabled=1"
+            )
+
+    def training_games(self, model):
+        return self.db.execute(
+            """SELECT * FROM games WHERE model=? AND training_enabled=1
+                                  AND winner IN (-1,1) ORDER BY id""",
+            (model,),
+        )
+
+    def training_turns(self, game):
+        return self.db.execute(
+            """SELECT t.*, EXISTS(
+            SELECT 1 FROM calls c WHERE c.game=t.game AND c.ply=t.ply
+            AND c.kind='self_play_white' AND c.valid=1) AS self_play_white
+            FROM turns t WHERE game=? ORDER BY ply""",
+            (game,),
+        )
+
     def latest(self, completed=False):
         clause = " WHERE winner IS NOT NULL" if completed else ""
         return self.db.execute(
@@ -71,13 +101,33 @@ class SQLiteStore:
         ).fetchone()
 
     def create(
-        self, model, enabled, starter, opening, length, match_id, *, match_mode="games"
+        self,
+        model,
+        enabled,
+        starter,
+        opening,
+        length,
+        match_id,
+        *,
+        match_mode="games",
+        training_enabled=False,
     ):
+        if type(training_enabled) is not bool:
+            raise TypeError("training_enabled must be a boolean")
         with self.db:
             row = self.db.execute(
-                """INSERT INTO games(model,enabled,starter,opening,length,match_id,match_mode)
-                                  VALUES(?,?,?,?,?,?,?)""",
-                (model, enabled, starter, opening, length, match_id, match_mode),
+                """INSERT INTO games(model,enabled,starter,opening,length,match_id,match_mode,training_enabled)
+                                  VALUES(?,?,?,?,?,?,?,?)""",
+                (
+                    model,
+                    enabled,
+                    starter,
+                    opening,
+                    length,
+                    match_id,
+                    match_mode,
+                    training_enabled,
+                ),
             )
             if match_id is None:
                 self.db.execute(

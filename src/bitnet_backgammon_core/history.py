@@ -9,11 +9,27 @@ class History:
     def __init__(self, store: Store):
         self.store = store
 
-    def start(self, model, enabled, length=1, match_id=None, *, match_mode="games"):
+    def start(
+        self,
+        model,
+        enabled,
+        length=1,
+        match_id=None,
+        *,
+        match_mode="games",
+        training_enabled=False,
+    ):
         if type(length) != int or length < 1 or length > 2**53 - 1:
             raise ValueError("Choose a whole number from 1 to 9007199254740991.")
         if match_mode not in ("games", "points"):
             raise ValueError("Choose games or points per match.")
+        if type(training_enabled) is not bool:
+            raise TypeError("training_enabled must be a boolean")
+        if (
+            training_enabled
+            and getattr(self.store, "supports_training", False) is not True
+        ):
+            raise TypeError("Contributions require a TrainingStore")
         dice = e.roll(True)
 
         return self.store.create(
@@ -23,6 +39,7 @@ class History:
             json.dumps(dice),
             length,
             match_id,
+            **({"training_enabled": True} if training_enabled else {}),
             # Existing fixed-game adapters accept the original six arguments.
             **({"match_mode": match_mode} if match_mode == "points" else {}),
         )

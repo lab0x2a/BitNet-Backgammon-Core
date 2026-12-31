@@ -67,3 +67,25 @@ class LearningStore(Store, Protocol):
     ) -> None: ...
     def outcomes(self, model: str, dice: list[int]) -> Iterable[Row]: ...
     def learning_results(self, model: str) -> Iterable[Row]: ...
+
+
+class TrainingStore(Store, Protocol):
+    """One player's eligible games and validated-export source rows."""
+
+    supports_training: bool
+
+    def create(
+        self,
+        model: str,
+        enabled: bool,
+        starter: int,
+        opening: str,
+        length: int,
+        match_id: int | None,
+        *,
+        match_mode: str = "games",
+        training_enabled: bool = False,
+    ) -> Row: ...
+    def withdraw_training(self) -> None: ...
+    def training_games(self, model: str) -> Iterable[Row]: ...
+    def training_turns(self, game: int) -> Iterable[Row]: ...
