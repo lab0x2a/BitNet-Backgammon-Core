@@ -51,18 +51,27 @@ class SQLiteStore:
                         "UPDATE games SET points=? WHERE id=?", (value, game["id"])
                     )
 
+        if "match_mode" not in columns:
+            with db:
+                db.execute(
+                    "ALTER TABLE games ADD COLUMN match_mode TEXT NOT NULL "
+                    "DEFAULT 'games' CHECK (match_mode IN ('games','points'))"
+                )
+
     def latest(self, completed=False):
         clause = " WHERE winner IS NOT NULL" if completed else ""
         return self.db.execute(
             "SELECT * FROM games" + clause + " ORDER BY id DESC LIMIT 1"
         ).fetchone()
 
-    def create(self, model, enabled, starter, opening, length, match_id):
+    def create(
+        self, model, enabled, starter, opening, length, match_id, *, match_mode="games"
+    ):
         with self.db:
             row = self.db.execute(
-                """INSERT INTO games(model,enabled,starter,opening,length,match_id)
-                                  VALUES(?,?,?,?,?,?)""",
-                (model, enabled, starter, opening, length, match_id),
+                """INSERT INTO games(model,enabled,starter,opening,length,match_id,match_mode)
+                                  VALUES(?,?,?,?,?,?,?)""",
+                (model, enabled, starter, opening, length, match_id, match_mode),
             )
             if match_id is None:
                 self.db.execute(

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Accept even and odd match lengths and support first-to-points matches.
+- Persist match mode across games and restarts. Existing SQLite matches default to games.
+
 ## 0.1.1
 
 - Added a standalone Python module with an embedded GPLv3 license and optional SQLite support.

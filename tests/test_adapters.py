@@ -81,7 +81,7 @@ class Adapters(unittest.TestCase):
         args = black["board"], black["dice"]
         self.assertTrue(t.h.memory(*args, "mock"))
         self.assertFalse(t.h.memory(*args, "other"))
-        for col in ("match_id", "length", "points"):
+        for col in ("match_id", "length", "points", "match_mode"):
             s.db.execute("ALTER TABLE games DROP COLUMN " + col)
         s.close()
         restored = Table(self.store(path), Mock(), "mock")

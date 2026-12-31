@@ -2,9 +2,11 @@
 
 ## Session
 
-Construct `Table(store, generate, model, enabled=True, length=1)` with the last two arguments passed by keyword. This resumes the latest game, even if complete. Defaults apply only on creation. Treat internal state as read-only. Use `snapshot()` for a detached response.
+Construct `Table(store, generate, model, enabled=True, length=1, match_mode="games")` with the last three arguments passed by keyword. This resumes the latest game, even if complete. Defaults apply only on creation. Treat internal state as read-only. Use `snapshot()` for a detached response.
 
-For white pass the zero-based index from the snapshot's moves to `play(choice)`, including 0 for a pass. For black call `play()`. Use `banter=True` to allow post-turn comments. Call `chat(text)` with 1–180 trimmed characters. Read the last 40 messages in the snapshot. Use `replay()` for the last completed game or the current game if none is complete. Use `forget()` to reset remembered experience and `new(enabled=True, length=1)` after a win. An unfinished match retains its length and mode. `resume()` reloads the latest game and clears transient conversation.
+For white pass the zero-based index from the snapshot's moves to `play(choice)`, including 0 for a pass. For black call `play()`. Use `banter=True` to allow post-turn comments. Call `chat(text)` with 1–180 trimmed characters. Read the last 40 messages in the snapshot. Use `replay()` for the last completed game or the current game if none is complete. Use `forget()` to reset remembered experience and `new(enabled=True, length=1, match_mode="games")` after a win. An unfinished match retains its target, match mode and experience setting.
+
+Bind a host's Games per match / Points per match toggle to `match_mode` ("games" or "points"). Set the numeric input minimum and step to 1. The existing JSON-safe maximum is 9,007,199,254,740,991. A snapshot's `match.mode` determines whether `match.length` counts games or points. Display `match.number` as the current game number and use `match.finished` to choose between Next game and New match. `resume()` reloads the latest game and clears transient conversation.
 
 The caller owns and closes resources, including after construction fails. Serialize access to each table and player store. Use one writer per player. Separate players need separate stores or tenant-scoped views. SQLiteStore accepts an explicit trusted path or defaults to an in-memory database. Keep it on its creating thread and call close() when done. Hosts schedule or lock shared inference resources.
 
@@ -20,7 +22,7 @@ Implement [Store](../src/bitnet_backgammon_core/interfaces.py) with string-keyed
 
 | Operation | Contract |
 | --- | --- |
-| latest, create | Return id, model, enabled, starter, opening (JSON dice), winner (nullable), match_id, length and points. latest returns None if absent and supports completed-only filtering. Create atomically defaults match_id to the new id and remembered to true. |
+| latest, create | Return id, model, enabled, starter, opening (JSON dice), winner (nullable), match_id, match_mode, length and points. latest returns None if absent and supports completed-only filtering. Create atomically defaults match_id to the new id and remembered to true. |
 | results | Return winner, points and enabled for all games or a specified match, including unfinished games. |
 | record, turns | Insert once per (game, ply), atomically setting winner to side and points when points are positive. Return turns in ascending ply with side, board, dice, choice, move and next_roll. Board, dice, move and next_roll are JSON strings. |
 | experience | Return board, dice, move and winner for eligible turns in descending game then ply order, applying the supplied limit before dice matching. See [selection rules](architecture.md). |
@@ -29,15 +31,15 @@ Implement [Store](../src/bitnet_backgammon_core/interfaces.py) with string-keyed
 
 ## Consumer builds
 
-For a single-file build, vendor the v0.1.1 release asset `bitnet_backgammon_core.py` alongside the importing application module. Verify its checksum before bundling. Import `Table`, `History`, `Player`, `engine`, `player`, `Generate`, `Store` and `SQLiteStore` directly from `bitnet_backgammon_core`. The standalone engine and player names reference the same module. Keep using the package if your host relies on nested module imports. SQLite loads only when constructing SQLiteStore.
+For a single-file build, vendor the v0.1.2 release asset `bitnet_backgammon_core.py` alongside the importing application module. Verify its checksum before bundling. Import `Table`, `History`, `Player`, `engine`, `player`, `Generate`, `Store` and `SQLiteStore` directly from `bitnet_backgammon_core`. The standalone engine and player names reference the same module. Keep using the package if your host relies on nested module imports. SQLite loads only when constructing SQLiteStore.
 
-Place the reviewed wheel in a trusted wheelhouse. Pin `bitnet-backgammon-core==0.1.1` in the build requirements. In the Windows build environment run `python -m pip install --no-index --find-links wheelhouse bitnet-backgammon-core==0.1.1` before PyInstaller. Use ordinary imports in the application so PyInstaller includes Core in its existing one-file build. Keep native loading and weights in Windows.
+Place the reviewed wheel in a trusted wheelhouse. Pin `bitnet-backgammon-core==0.1.2` in the build requirements. In the Windows build environment run `python -m pip install --no-index --find-links wheelhouse bitnet-backgammon-core==0.1.2` before PyInstaller. Use ordinary imports in the application so PyInstaller includes Core in its existing one-file build. Keep native loading and weights in Windows.
 
 For Web, include the wheel during image construction, for example
 
 ```dockerfile
 COPY wheelhouse/ /tmp/wheels/
-RUN python -m pip install --no-index --find-links=/tmp/wheels bitnet-backgammon-core==0.1.1
+RUN python -m pip install --no-index --find-links=/tmp/wheels bitnet-backgammon-core==0.1.2
 ```
 
 Web supplies authenticated tenant mapping, storage, request concurrency and inference scheduling. Both hosts run from bundled code offline without a separate Core process.

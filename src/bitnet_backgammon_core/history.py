@@ -8,9 +8,11 @@ class History:
     def __init__(self, store: Store):
         self.store = store
 
-    def start(self, model, enabled, length=1, match_id=None):
-        if type(length) != int or length < 1 or length % 2 == 0 or length > 2**53 - 1:
-            raise ValueError("Choose a positive odd number of games.")
+    def start(self, model, enabled, length=1, match_id=None, *, match_mode="games"):
+        if type(length) != int or length < 1 or length > 2**53 - 1:
+            raise ValueError("Choose a whole number from 1 to 9007199254740991.")
+        if match_mode not in ("games", "points"):
+            raise ValueError("Choose games or points per match.")
         dice = e.roll(True)
 
         return self.store.create(
@@ -20,6 +22,8 @@ class History:
             json.dumps(dice),
             length,
             match_id,
+            # Existing fixed-game adapters accept the original six arguments.
+            **({"match_mode": match_mode} if match_mode == "points" else {}),
         )
 
     def match(self, game):
@@ -28,12 +32,22 @@ class History:
         def points(side):
             return sum(r["points"] for r in results if r["winner"] == side)
 
+        try:
+            mode = game["match_mode"]
+        except (KeyError, IndexError):
+            mode = "games"  # Pre-0.1.2 store row
+        white, black = points(1), points(-1)
+        if mode == "points":
+            finished = max(white, black) >= game["length"]
+        else:
+            finished = sum(r["winner"] is not None for r in results) >= game["length"]
         return dict(
+            mode=mode,
             number=len(results),
             length=game["length"],
-            white=points(1),
-            black=points(-1),
-            finished=sum(r["winner"] is not None for r in results) == game["length"],
+            white=white,
+            black=black,
+            finished=finished,
         )
 
     def frames(self, game):

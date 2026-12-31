@@ -193,7 +193,7 @@ class Local(unittest.TestCase):
             h.frames(table.game)
 
     def test_match_resume_and_next(self):
-        for bad in (0, -1, 2, True, 2.5, "3"):
+        for bad in (0, -1, 2**53, True, 2.5, "3"):
             with self.assertRaises(ValueError):
                 t = self.open_table("Test", True, bad)
         rng = random.Random(14)
@@ -214,6 +214,7 @@ class Local(unittest.TestCase):
                 self.assertEqual(
                     t.h.match(t.game),
                     dict(
+                        mode="games",
                         number=i,
                         length=3,
                         white=points[1],

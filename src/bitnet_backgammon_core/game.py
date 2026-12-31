@@ -6,15 +6,24 @@ from .history import History
 
 class Table:
     def __init__(
-        self, store: Store, generate: Generate, model: str, *, enabled=True, length=1
+        self,
+        store: Store,
+        generate: Generate,
+        model: str,
+        *,
+        enabled=True,
+        length=1,
+        match_mode="games",
     ):
         self.h = History(store)
         self.model = model
         self.player = ai.Player(generate, self.log)
-        self.resume(enabled, length)
+        self.resume(enabled, length, match_mode)
 
-    def resume(self, enabled=True, length=1):
-        latest = self.h.store.latest() or self.h.start(self.model, enabled, length)
+    def resume(self, enabled=True, length=1, match_mode="games"):
+        latest = self.h.store.latest() or self.h.start(
+            self.model, enabled, length, match_mode=match_mode
+        )
         frames = self.h.frames(latest)
         self.game = latest
         self.timeline = frames[:-1]
@@ -100,15 +109,19 @@ class Table:
     def forget(self):
         self.h.forget()
 
-    def new(self, *, enabled=True, length=1):
+    def new(self, *, enabled=True, length=1, match_mode="games"):
         if not self.state["winner"]:
             raise ValueError("Finish this game first")
         match = self.h.match(self.game)
         if match["finished"]:
-            self.h.start(self.model, enabled, length)
+            self.h.start(self.model, enabled, length, match_mode=match_mode)
         else:
             self.h.start(
-                self.model, self.game["enabled"], match["length"], self.game["match_id"]
+                self.model,
+                self.game["enabled"],
+                match["length"],
+                self.game["match_id"],
+                match_mode=match["mode"],
             )
         self.resume()
 

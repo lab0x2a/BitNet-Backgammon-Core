@@ -101,7 +101,11 @@ def capture(e, ai, factory, folder):
                 [r[0] for r in db.execute("SELECT choice FROM turns ORDER BY ply")]
             )
             result["prompts"] = fingerprint(prompts)
-            result["score"] = fingerprint([t.h.stats(1)["score"], t.h.match(t.game)])
+            match = t.h.match(t.game)
+            # Windows v1.0.3 predates the explicit match mode.
+            if match.pop("mode", "games") != "games":
+                raise AssertionError("Expected fixed-game scoring")
+            result["score"] = fingerprint([t.h.stats(1)["score"], match])
         finally:
             db.close()
     return result

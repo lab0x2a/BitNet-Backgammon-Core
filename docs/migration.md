@@ -4,6 +4,10 @@ Keep profile listing, reserved-name checks, path validation, symlink rejection a
 
 Replace the old request dispatcher with a consumer wrapper. Under a per-profile lock, validate the client's version against `[name, table.game["id"], table.ply]` before actions. Map open to construction or resume, play to play, chat to chat, forget to forget and new to new. Return `dict(table.snapshot(), name=name, version=version)` with the updated version. For replay return `dict(frames=table.replay())`. Close the previous store after successfully switching profiles. Route SQLite work to its owner thread.
 
+## Core 0.1.2
+
+SQLite adds a match_mode column with a default of games. Existing scores, rolls and game IDs are unchanged. Custom stores can continue supporting fixed games with the previous create signature. To support points, accept the match_mode keyword on create and return it on game rows. Use a mode-aware client for points databases. Older clients interpret the target as a game count.
+
 ## Inherited behavior and limitations
 
 - Resumed timeline entries have play notation but lack the steps field present immediately after live play. Conversation and banter history reset on reopen.
