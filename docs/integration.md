@@ -1,0 +1,41 @@
+# Integration contracts
+
+## Session
+
+Construct `Table(store, generate, model, enabled=True, length=1)` with the last two arguments passed by keyword. This resumes the latest game, even if complete. Defaults apply only on creation. Treat internal state as read-only. Use `snapshot()` for a detached response.
+
+For white pass the zero-based index from the snapshot's moves to `play(choice)`, including 0 for a pass. For black call `play()`. Use `banter=True` to allow post-turn comments. Call `chat(text)` with 1–180 trimmed characters. Read the last 40 messages in the snapshot. Use `replay()` for the last completed game or the current game if none is complete. Use `forget()` to reset remembered experience and `new(enabled=True, length=1)` after a win. An unfinished match retains its length and mode. `resume()` reloads the latest game and clears transient conversation.
+
+The caller owns and closes resources, including after construction fails. Serialize access to each table and player store. Use one writer per player. Separate players need separate stores or tenant-scoped views. SQLiteStore accepts an explicit trusted path or defaults to an in-memory database. Keep it on its creating thread and call close() when done. Hosts schedule or lock shared inference resources.
+
+## Inference
+
+Supply a callable `generate(prompt, count) -> str`. For 1–26 constrain generation to one uppercase letter among the first count letters. Zero requests free text. Preserve the Windows inference.MODEL identifier verbatim when using that adapter. Keep model identity stable for an open game.
+
+Each attempt logs kind, elapsed milliseconds, raw reply or exception text and validity. Protect these records as player data. Three invalid responses raise ValueError after corrective prompts. Adapter exceptions propagate immediately for moves. Conversation errors appear as Chat error messages. A banter failure leaves an already committed play intact. Echo suppression can discard a valid free-text response. Metrics include only move attempts, with average latency rounded to the nearest millisecond, halves up.
+
+## Storage
+
+Implement [Store](../src/bitnet_backgammon_core/interfaces.py) with string-keyed rows. IDs increase within a player. Preserve JSON arrays, including Python json.dumps spacing for move equality.
+
+| Operation | Contract |
+| --- | --- |
+| latest, create | Return id, model, enabled, starter, opening (JSON dice), winner (nullable), match_id, length and points. latest returns None if absent and supports completed-only filtering. Create atomically defaults match_id to the new id and remembered to true. |
+| results | Return winner, points and enabled for all games or a specified match, including unfinished games. |
+| record, turns | Insert once per (game, ply), atomically setting winner to side and points when points are positive. Return turns in ascending ply with side, board, dice, choice, move and next_roll. Board, dice, move and next_roll are JSON strings. |
+| experience | Return board, dice, move and winner for eligible turns in descending game then ply order, applying the supplied limit before dice matching. See [selection rules](architecture.md). |
+| forget | Atomically clear remembered flags across this player's games. |
+| log, move_calls | Persist each attempt. Return ms and valid (0 or 1) for move attempts in the requested game. |
+
+## Consumer builds
+
+Place the reviewed wheel in a trusted wheelhouse. Pin `bitnet-backgammon-core==0.1.0` in the build requirements. In the Windows build environment run `python -m pip install --no-index --find-links wheelhouse bitnet-backgammon-core==0.1.0` before PyInstaller. Use ordinary imports in the application so PyInstaller includes Core in its existing one-file build. Keep native loading and weights in Windows.
+
+For Web, include the wheel during image construction, for example
+
+```dockerfile
+COPY wheelhouse/ /tmp/wheels/
+RUN python -m pip install --no-index --find-links=/tmp/wheels bitnet-backgammon-core==0.1.0
+```
+
+Web supplies authenticated tenant mapping, storage, request concurrency and inference scheduling. Both hosts run from bundled code offline without a separate Core process.
