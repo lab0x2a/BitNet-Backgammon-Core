@@ -14,7 +14,7 @@ license-files = ["LICENSE"]
 Repository = "https://github.com/lab0x2a/BitNet-Backgammon-Core"
 
 [project.optional-dependencies]
-trainer = ["torch==2.16.0", "transformers==5.27.1", "safetensors==0.8.0", "sentencepiece==0.2.3", "pyyaml==6.0.3"]
+trainer = ["torch==2.16.0", "transformers==5.27.1", "safetensors==0.8.0", "sentencepiece==0.2.3", "pyyaml==6.0.5"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}
