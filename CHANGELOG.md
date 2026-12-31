@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Aggregate model-specific outcomes for identical and similar historical turns without scoring current options.
+- Track retrieval usage, enabled and disabled game results, and recent changes in performance.
+- Add opt-in saved BitNet self-play and a separate read-only paired benchmark.
+- Extend SQLite with a retrieval log and dice index. Preserve older stores and replay formats.
+
 ## 0.1.2
 
 - Accept even and odd match lengths and support first-to-points matches.

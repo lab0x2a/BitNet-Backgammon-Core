@@ -2,6 +2,7 @@ import json
 from heapq import nsmallest
 from . import engine as e
 from .interfaces import Store
+from .learning import evidence
 
 
 class History:
@@ -84,7 +85,7 @@ class History:
         frames.append(dict(board=board, side=side, dice=dice, last=last, winner=winner))
         return frames
 
-    def save(self, game, ply, state, choice, moves):
+    def save(self, game, ply, state, choice, moves, *, memory_used=None):
         board, side, dice = state["board"], state["side"], state["dice"]
         if type(choice) != int or not 0 <= choice < len(moves):
             raise ValueError("Illegal turn")
@@ -93,6 +94,9 @@ class History:
         won = e.off(after, side) == 15
         following = [] if won else list(e.roll())
 
+        extra = {}
+        if getattr(self.store, "supports_learning", False) is True:
+            extra["memory_used"] = memory_used
         self.store.record(
             game,
             ply,
@@ -103,6 +107,7 @@ class History:
             json.dumps(move),
             json.dumps(following),
             e.points(after, side) if won else 0,
+            **extra,
         )
         return dict(
             board=after,
@@ -116,6 +121,9 @@ class History:
         self.store.forget()
 
     def memory(self, board, dice, model):
+        if getattr(self.store, "supports_learning", False) is True:
+            return evidence(board, self.store.outcomes(model, dice))
+        # Original storage contract for existing third-party adapters.
         rows = self.store.experience(model, 2000)
 
         def nearby():

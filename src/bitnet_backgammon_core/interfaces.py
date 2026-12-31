@@ -44,3 +44,26 @@ class Store(Protocol):
         self, game: int, ply: int, kind: str, ms: int, reply: str, valid: bool
     ) -> None: ...
     def move_calls(self, game: int) -> Iterable[Row]: ...
+
+
+class LearningStore(Store, Protocol):
+    """Optional extension for aggregated history and atomic lookup metrics."""
+
+    supports_learning: bool
+
+    def record(
+        self,
+        game: int,
+        ply: int,
+        side: int,
+        board: str,
+        dice: str,
+        choice: int,
+        move: str,
+        next_roll: str,
+        points: int,
+        *,
+        memory_used: bool | None = None,
+    ) -> None: ...
+    def outcomes(self, model: str, dice: list[int]) -> Iterable[Row]: ...
+    def learning_results(self, model: str) -> Iterable[Row]: ...

@@ -2,6 +2,7 @@ from copy import deepcopy
 from . import engine as e, player as ai
 from .interfaces import Generate, Store
 from .history import History
+from .learning import learning_report
 
 
 class Table:
@@ -79,20 +80,25 @@ class Table:
         if not moves:
             raise ValueError("Game over")
         s = self.state
+        used = None
         if s["side"] == -1:
             if choice is not None:
                 raise ValueError("Black selects its own move")
-            memory = (
-                self.h.memory(s["board"], s["dice"], self.model)
-                if self.game["enabled"]
-                else ""
-            )
-            choice = (
-                0
-                if moves == [()]
-                else self.player.choose(s["board"], s["dice"], moves, memory)
-            )
-        self.state = self.h.save(self.game["id"], self.ply, s, choice, moves)
+            if moves == [()]:
+                choice = 0
+            else:
+                if self.game["model"] != self.model:
+                    raise ValueError(
+                        "Resume with the original model to keep experience separate"
+                    )
+                memory = ""
+                if self.game["enabled"]:
+                    memory = self.h.memory(s["board"], s["dice"], self.model)
+                    used = bool(memory)
+                choice = self.player.choose(s["board"], s["dice"], moves, memory)
+        self.state = self.h.save(
+            self.game["id"], self.ply, s, choice, moves, memory_used=used
+        )
         self.timeline.append(
             dict(s, play=e.notation(moves[choice]), steps=moves[choice])
         )
@@ -100,11 +106,43 @@ class Table:
         if banter:
             self._message()
 
+    def self_play(self, *, max_turns=1000):
+        """Finish this game with BitNet in both seats. Use a dedicated training store."""
+        if type(max_turns) is not int or max_turns < 1:
+            raise ValueError("Choose a positive turn limit")
+        if self.game["model"] != self.model:
+            raise ValueError("Resume with the original model")
+
+        def log_white(kind, seconds, reply, valid):
+            self.log("self_play_white", seconds, reply, valid)
+
+        white = ai.Player(self.player.generate, log_white)
+        for _ in range(max_turns):
+            if self.state["winner"]:
+                break
+            if self.state["side"] == -1:
+                self.play()
+                continue
+            moves = self.moves()
+            if moves == [()]:
+                self.play(0)
+                continue
+            # Mirror each step in place so the original engine indices stay valid.
+            board = tuple(-x for x in reversed(self.state["board"]))
+            menu = [tuple((25 - a, 25 - b, d) for a, b, d in move) for move in moves]
+            self.play(white.choose(board, self.state["dice"], menu, ""))
+        if not self.state["winner"]:
+            raise RuntimeError("Self-play turn limit reached. Game saved for resume.")
+        return self.snapshot()
+
     def chat(self, message):
         msg = message.strip()
         if not msg or len(msg) > 180:
             raise ValueError("Send 1–180 characters")
         self._message(msg)
+
+    def learning_report(self, window=20):
+        return learning_report(self.h.store, self.model, window)
 
     def forget(self):
         self.h.forget()

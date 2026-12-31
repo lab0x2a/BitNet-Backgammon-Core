@@ -1,8 +1,11 @@
+import json
 from .. import engine as e
 from ..history import History
 
 
 class SQLiteStore:
+    supports_learning = True
+
     def __init__(self, path=":memory:"):
         import sqlite3
 
@@ -28,6 +31,9 @@ class SQLiteStore:
           choice INTEGER, move TEXT, next_roll TEXT, PRIMARY KEY(game,ply));
         CREATE TABLE IF NOT EXISTS calls(
           game INTEGER, ply INTEGER, kind TEXT, ms INTEGER, reply TEXT, valid INTEGER);
+        CREATE INDEX IF NOT EXISTS black_dice ON turns(dice,game,ply) WHERE side=-1;
+        CREATE TABLE IF NOT EXISTS retrievals(
+          game INTEGER, ply INTEGER, used INTEGER NOT NULL, PRIMARY KEY(game,ply));
         """)
         h = History(self)
         columns = {row["name"] for row in db.execute("PRAGMA table_info(games)")}
@@ -88,12 +94,30 @@ class SQLiteStore:
     def turns(self, game):
         return self.db.execute("SELECT * FROM turns WHERE game=? ORDER BY ply", (game,))
 
-    def record(self, game, ply, side, board, dice, choice, move, next_roll, points):
+    def record(
+        self,
+        game,
+        ply,
+        side,
+        board,
+        dice,
+        choice,
+        move,
+        next_roll,
+        points,
+        *,
+        memory_used=None,
+    ):
         with self.db:
             self.db.execute(
-                "INSERT INTO turns VALUES(?,?,?,?,?,?,?,?)",
+                """INSERT INTO turns(game,ply,side,board,dice,choice,move,next_roll)
+                   VALUES(?,?,?,?,?,?,?,?)""",
                 (game, ply, side, board, dice, choice, move, next_roll),
             )
+            if memory_used is not None:
+                self.db.execute(
+                    "INSERT INTO retrievals VALUES(?,?,?)", (game, ply, memory_used)
+                )
             if points:
                 self.db.execute(
                     "UPDATE games SET winner=?,points=? WHERE id=?",
@@ -110,6 +134,31 @@ class SQLiteStore:
             WHERE side=-1 AND winner IS NOT NULL AND remembered AND model=?
             ORDER BY game DESC,ply DESC LIMIT ?""",
             (model, limit),
+        )
+
+    def outcomes(self, model, dice):
+        # Group repeated observations before comparing board distances.
+        return self.db.execute(
+            """SELECT board,move,sum(winner=-1) AS wins,sum(winner=1) AS losses,
+                      sum(-winner*points) AS net
+               FROM turns JOIN games ON games.id=game
+               WHERE side=-1 AND dice IN (?,?) AND move!='[]'
+                 AND model=? AND winner IS NOT NULL AND remembered
+               GROUP BY board,move
+               ORDER BY max(game) DESC,max(ply) DESC,board,move""",
+            (json.dumps(dice), json.dumps(dice[::-1]), model),
+        )
+
+    def learning_results(self, model):
+        return self.db.execute(
+            """SELECT id,enabled,winner,points,remembered,
+                      count(t.ply) AS positions,count(r.used) AS lookups,
+                      coalesce(sum(r.used),0) AS hits
+               FROM games LEFT JOIN turns t ON t.game=id AND t.side=-1 AND t.move!='[]'
+               LEFT JOIN retrievals r ON r.game=t.game AND r.ply=t.ply
+               WHERE model=? AND winner IS NOT NULL
+               GROUP BY id ORDER BY id DESC""",
+            (model,),
         )
 
     def log(self, game, ply, kind, ms, reply, valid):

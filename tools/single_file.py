@@ -27,7 +27,7 @@ Supply a BitNet generator and a separate store for each player.
 import sys
 
 __version__ = "{version}"
-__all__ = ["Table", "History", "Player", "SQLiteStore", "Generate", "Store", "engine", "player"]
+__all__ = ["Table", "History", "Player", "SQLiteStore", "Generate", "Store", "LearningStore", "benchmark", "learning_report", "engine", "player"]
 
 # Preserve qualified references and shared random-source patching in one module.
 engine = player = e = ai = sys.modules[__name__]''']
@@ -35,7 +35,9 @@ engine = player = e = ai = sys.modules[__name__]''']
         "interfaces",
         "engine",
         "player",
+        "learning",
         "history",
+        "benchmark",
         "game",
         "adapters/sqlite",
     ):

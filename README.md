@@ -1,6 +1,6 @@
 # BitNet Backgammon Core
 
-Version 0.1.2 packages the Windows v1.0.3 game engine, match lifecycle, BitNet prompts, experience and replay for embedding in Python 3.11+ applications. Runtime dependencies are limited to the standard library. The host supplies inference and storage. Core has no network, model download or service startup step.
+Version 0.2.0 packages the Windows v1.0.3 game engine, match lifecycle, BitNet prompts, experience and replay for embedding in Python 3.11+ applications. Runtime dependencies are limited to the standard library. The host supplies inference and storage. Core has no network, model download or service startup step.
 
 ## Use the single file
 
@@ -27,6 +27,12 @@ with closing(SQLiteStore()) as store:
 
 Pass `length=4, match_mode="games"` to `Table` or `table.new()` to play all four games and compare total points. Equal scores draw. Use `length=4, match_mode="points"` to play until either side earns at least four points. A gammon or backgammon can take the score over the target. Both modes accept positive whole numbers, including even numbers. Existing matches resume with their saved settings.
 
+## Learn from play
+
+With experience enabled, BitNet receives outcomes from completed games for the same model and player. Core supplies historical observations and the original unranked legal choices. BitNet makes every strategic decision. Model weights stay unchanged.
+
+Call `table.learning_report(window=20)` for win rates, points per game, retrieval frequency and recent trends. Use `benchmark(store, generate, model, pairs=10, seed=1701)` for a read-only comparison with matched dice and swapped seats. For saved automated games, use `table.self_play()` on a dedicated training store. See the [learning and evaluation guide](docs/learning.md) for examples and limitations.
+
 ## Build and verify
 
 From the repository root in a fresh virtual environment run
@@ -35,10 +41,10 @@ From the repository root in a fresh virtual environment run
 python tools/single_file.py --test
 python -m pip install build
 python -m build --sdist --wheel
-python -m pip install --no-index --find-links dist bitnet-backgammon-core==0.1.2
+python -m pip install --no-index --find-links dist bitnet-backgammon-core==0.2.0
 python -m unittest discover -s tests -v
 ```
 
-The build produces the standalone module, wheel and source archive in `dist/`. Tests use mock inference, synthetic data and temporary stores. They run offline against the installed wheel.
+The build produces the standalone module, wheel and source archive in `dist/`. Tests use mock inference, synthetic data and temporary stores. They run offline against both the standalone module and installed wheel.
 
 See [architecture](docs/architecture.md), [adapter contracts and packaging](docs/integration.md), [Windows migration](docs/migration.md), [source and validation](docs/provenance.md) and the [GPLv3 license](LICENSE).
