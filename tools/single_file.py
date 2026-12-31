@@ -57,6 +57,10 @@ engine = player = e = ai = sys.modules[__name__]''']
     )
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_text("\n\n\n".join(sections) + "\n", encoding="utf-8", newline="\n")
+    trainer = ROOT / "src" / "bitnet_backgammon_trainer.py"
+    (OUTPUT.parent / trainer.name).write_text(
+        trainer.read_text("utf-8"), encoding="utf-8", newline="\n"
+    )
     print(OUTPUT, flush=True)
 
 

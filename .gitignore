@@ -5,4 +5,9 @@ __pycache__/
 dist/
 build/
 *.db*
+*.jsonl
+*.safetensors
+*.gguf
+*.dat
+training-runs/
 *.py[cod]

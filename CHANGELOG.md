@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Include the optional CPU training library in Core and distribute it as a second Python module.
+- Validate, deduplicate and split games, train and merge LoRA weights, convert to I2_S with Microsoft BitNet, and compare generations with paired rolls.
+
 ## 0.2.1
 
 - Separate personal experience from opt-in training contributions. All older games default to ineligible.
