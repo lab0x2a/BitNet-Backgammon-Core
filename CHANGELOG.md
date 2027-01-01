@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- Update the optional trainer from PyYAML 6.0.3 to 6.0.5 and check the resolved pin during the dependency audit. Gameplay, replay formats and public APIs are unchanged.
+
 ## 0.2.3
 
 - Split oversized first-step menus by die, preserving every original engine ID and the A–Z inference interface. Trainer reconstruction follows the same path.

@@ -2,6 +2,7 @@
 
 import json
 import re
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
@@ -25,6 +26,18 @@ packages = {
     for line in Path(".github/build.txt").read_text().splitlines()
 }
 resolved = json.loads(Path("deps.json").read_text())["install"]
+trainer = tomllib.loads(Path("pyproject.toml").read_text("utf8"))["project"][
+    "optional-dependencies"
+]["trainer"]
+expected = {pin.lower() for pin in trainer if pin.lower().startswith("pyyaml==")}
+actual = {
+    "pyyaml==" + item["metadata"]["version"]
+    for item in resolved
+    if item["metadata"]["name"].lower() == "pyyaml"
+}
+if not expected or actual != expected:
+    raise SystemExit("Resolved PyYAML does not match the trainer pin")
+print("Verified trainer dependency", *actual)
 for item in resolved:
     meta = item["metadata"]
     if meta["name"] != "bitnet-backgammon-core":

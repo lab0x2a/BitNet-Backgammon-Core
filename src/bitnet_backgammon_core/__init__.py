@@ -8,7 +8,7 @@ from .game import Table
 from .history import History
 from .player import Player
 
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 __all__ = [
     "Table",
     "History",
