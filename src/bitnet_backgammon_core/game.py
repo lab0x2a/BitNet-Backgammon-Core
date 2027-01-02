@@ -88,12 +88,14 @@ class Table:
                     self.h.match(self.game),
                 )
             else:
-                context = (
-                    ai.turn_facts(
-                        self.timeline[-1], self.state, self.h.match(self.game)
-                    )
-                    if self.timeline
-                    else "Opening roll." + ai.match_score(self.h.match(self.game))
+                context = dict(
+                    before=self.timeline[-1] if self.timeline else None,
+                    turns=self.timeline,
+                    starter=self.game["starter"],
+                    side=None if self.state["winner"] else self.state["side"],
+                    dice=self.state["dice"],
+                    match=self.h.match(self.game),
+                    after=self.state,
                 )
                 reply = self.player.chat(
                     self.state["board"], self.state["last"], message, recent, context

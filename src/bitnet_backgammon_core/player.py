@@ -22,6 +22,171 @@ def position(board):
     return f"Point:count (+white -black, 0/25 bars) {pieces}. Off white {off(board,1)}, black {off(board,-1)}."
 
 
+def _subject(side):
+    return "I" if side == -1 else "You"
+
+
+def _focus(message, board, state):
+    """Select one engine fact. Human text selects the topic, never the values."""
+    q = normal(message)
+    if re.search(r"\b(checkers?|pieces?|men|how many left|remaining)\b", q):
+        return ("checkers", 15 - off(board, -1), 15 - off(board, 1))
+    if not state:
+        return None
+    if re.search(r"\b(scores?|points?|winning|ahead)\b", q):
+        return ("points", state["match"]["black"], state["match"]["white"])
+    if re.search(r"\b(first|starts?|started|starting|opens?)\b", q):
+        return ("first", state["starter"])
+    if re.search(r"\b(dice|roll|rolled|rolls)\b", q):
+        prior = state["before"]
+        if prior and re.search(r"\b(did|rolled|last|previous)\b", q):
+            actor = (
+                -1
+                if re.search(r"\b(?:did you|you rolled|your last)\b", q)
+                else (
+                    1
+                    if re.search(r"\b(?:did i|i rolled|my last)\b", q)
+                    else prior["side"]
+                )
+            )
+            turn = next(
+                (t for t in reversed(state["turns"]) if t["side"] == actor), None
+            )
+            if turn:
+                return ("rolled", actor, *turn["dice"])
+            return (
+                ("dice", state["side"], *state["dice"])
+                if state["side"] == actor
+                else None
+            )
+        if state["side"]:
+            return ("dice", state["side"], *state["dice"])
+    if state["side"] and re.search(
+        r"\b(turn|who moves next|whose move|who goes next)\b", q
+    ):
+        return ("current", state["side"])
+    return None
+
+
+def _fact_prompt(fact, attempt):
+    topic, who, *values = fact
+    if topic in ("points", "checkers"):
+        unit = "match points" if topic == "points" else "remaining checkers"
+        return (
+            f"Backgammon. Your {unit}: {who}. Opponent {unit}: {values[0]}. "
+            "Tell your opponent this fact in one short sentence. Refer to yourself as I and your opponent as you. Use digits. No explanation."
+        )
+    subject = _subject(who)
+    if topic in ("first", "current"):
+        action = topic + " player"
+        if attempt:
+            action = "go first" if topic == "first" else "move next"
+    else:
+        action = f"rolled {values[0]} and {values[1]}"
+    return (
+        f"Write one short sentence in present tense. Subject: {subject}. Fact: {action}. Begin with {subject}. Keep the exact numbers. No explanation."
+        if topic in ("first", "current")
+        else f"Write one short sentence. Subject: {subject}. Action: {action}. Begin with {subject}. Keep the exact numbers. No explanation."
+    )
+
+
+_NUMBERS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split()
+
+
+def _grounded(line, prompt, fact=None, previous=None):
+    """Conservatively admit numeric assertions only for a verified question."""
+    words = normal(line)
+    if (
+        not words
+        or len(line) > 180
+        or (" " + words + " ") in (" " + normal(prompt) + " ")
+        or re.search(
+            r"\b(bitnet|human|assistant|roleplay|metadata|responds|replies|narrator)\b",
+            words,
+        )
+    ):
+        return False
+    if re.search(
+        r"[:\uff1a]|\b(?:black|white|player|user|narrator)\s+(?:says?|responds?|replies|asks?)\b",
+        line,
+        re.I,
+    ):
+        return False
+    if fact is None:
+        if (
+            previous
+            and re.match(r"^(?:i|you) rolled ", words)
+            and re.search(
+                r"\d|\b(?:one|two|three|four|five|six|sixes|twos|ones|threes|fours|fives)\b",
+                words,
+            )
+        ):
+            fact = ("rolled", previous["side"], *previous["dice"])
+            return _grounded(line, prompt, fact)
+        if re.search(
+            r"\b(?:i roll the dice|you roll the dice|go first|won|lost|leading|winning|ahead|behind|bore off|hit your|hit my|i start|you start|my move|your move)\b",
+            words,
+        ):
+            return False
+        return not re.search(
+            r"\d|\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|doubles?|aces|ones|twos|threes|fours|fives|sixes|rolled (?:a |an )?one|snake eyes|first|score|points?|checkers?|my turn|your turn)\b",
+            words,
+        )
+    topic, side, *values = fact
+    text = " ".join(
+        str(_NUMBERS.index(w)) if w in _NUMBERS else w for w in words.split()
+    )
+    if topic in ("points", "checkers"):
+        unit = (
+            r"(?:match )?points?"
+            if topic == "points"
+            else r"(?:remaining )?checkers?(?: left| remaining)?"
+        )
+        return bool(
+            re.fullmatch(
+                rf"i (?:have|ve got) {side} {unit} (?:and |while )?you (?:only )?(?:have|ve got) (?:only )?{values[0]}(?: {unit})?",
+                text,
+            )
+        )
+    actor = _subject(side).lower()
+    if topic in ("first", "current"):
+        if topic == "current" and text in (
+            ("my turn", "it s my turn")
+            if side == -1
+            else ("your turn", "it s your turn")
+        ):
+            return True
+        verb = "am" if side == -1 else "are"
+        action = (
+            r"(?:go|went|move|play|start) first|start"
+            if topic == "first"
+            else r"(?:go|move|play) next"
+        )
+        return bool(
+            re.fullmatch(
+                rf"{actor} (?:{verb} the {topic} player|(?:will )?(?:{action}))(?: in (?:the |a |this )?game(?: of backgammon)?)?",
+                text,
+            )
+        )
+    x, y = values
+    if x == y and 1 <= x <= 6:
+        plural = _NUMBERS[x] + ("es" if x == 6 else "s")
+        if text == f"{actor} rolled 2 {plural}":
+            return True
+    action = r"rolled(?: the dice and got)?"
+    return bool(
+        re.fullmatch(
+            rf"{actor} (?:{action}) (?:a )?{x} (?:and |and then )?(?:a )?{y}", text
+        )
+    )
+
+
+def _now(side, dice):
+    if not side:
+        return " Game over. No current roll."
+    return f" Current turn: {'BitNet (Black)' if side==-1 else 'Human (White)'}. Current dice: {dice[0]} and {dice[1]}."
+
+
 class Player:
     def __init__(self, generate: Generate, log):
         self.generate = generate
@@ -94,7 +259,30 @@ class Player:
         return ord(answer) - 65
 
     def chat(self, board, last, message, recent=(), context=""):
-        facts = context or f"Last turn: {last}."
+        state = context if isinstance(context, dict) else None
+        fact = _focus(message, board, state)
+        if (
+            state
+            and not state["before"]
+            and normal(message)
+            in ("what does that mean", "what do you mean", "meaning")
+            and recent
+            and recent[-1][0] == "BitNet"
+            and "first" in normal(recent[-1][1]).split()
+        ):
+            fact = ("current", state["side"])
+        if state:
+            facts = (
+                turn_facts(state["before"], state["after"], state["match"])
+                if state["before"]
+                else "Opening roll." + match_score(state["match"])
+            )
+            facts += " Opening player: " + (
+                "Black." if state["starter"] == -1 else "White."
+            )
+            facts += _now(state["side"], state["dice"])
+        else:
+            facts = context or f"Last turn: {last}."
         position = facts + " " + _remaining(board)
         # A short retort or a familiar opening is fine in a direct conversation.
         seen = {normal(line) for _, line in recent}
@@ -103,22 +291,35 @@ class Player:
             VOICE
             + dialogue(recent)
             + position
-            + "\nReply to Human (White): "
+            + "\nNo names, labels or numbers. Reply to Human (White): "
             + message,
-            VOICE
-            + position
-            + "\nGive a fresh, brief response in your own words. Human (White): "
+            (position + "\n" if state and state["before"] else "")
+            + "You are my playful backgammon rival. Reply in one short line without numbers or names. I ask: "
             + message,
         )
+        # Conversation about communication needs no board dump.
+        if re.search(
+            r"\b(?:can|do|will) you (?:speak|talk|chat|hear|reply)\b", normal(message)
+        ):
+            prompts = (
+                "You are chatting by text with a backgammon opponent. Answer in one short line about communication. "
+                + message,
+                "Reply conversationally in one sentence without speaker labels. "
+                + message,
+            )
+        if fact:
+            prompts = (_fact_prompt(fact, i) for i in range(4))
         for prompt in prompts:
             raw = self.ask(prompt, 0, "chat")
             line = _spoken_line(raw)
             if line is None:
+                if fact:
+                    continue
                 return ""
             words = normal(line)
             if (
-                words
-                and words not in seen
+                _grounded(line, prompt, fact, state["before"] if state else None)
+                and (words not in seen or fact and words != normal(message))
                 and not line.endswith(":")
                 and not any(
                     part in words
@@ -128,7 +329,7 @@ class Player:
                         "bitnetassistant",
                     )
                 )
-                and len(set(words.split())) >= len(words.split()) * 0.6
+                and (fact or len(set(words.split())) >= len(words.split()) * 0.6)
             ):
                 return line
         # Suppress an echo without treating the player's message as an error.
@@ -142,7 +343,12 @@ class Player:
             + facts
             + " "
             + _remaining(after["board"])
-            + " Tease Human (White) about this play or stay silent by returning PASS."
+            + (
+                _now(after["side"], after["dice"])
+                if after.get("dice") and not after.get("winner")
+                else ""
+            )
+            + " Tease Human (White) about this play without numbers or labels, or return PASS to stay silent."
         )
 
         # Free vocabulary on every attempt. Never substitute text for a failed reply.
@@ -155,7 +361,7 @@ class Player:
                 return ""
             words = normal(line)
             if (
-                words
+                _grounded(line, prompt, previous=before)
                 and words not in seen
                 and words not in normal(prompt)
                 and not line.endswith(":")
@@ -190,7 +396,7 @@ def _spoken_line(raw):
         re.I,
     ):
         return ""
-    if normal(line) in ("", "silent", "silence", "pass", "stay silent"):
+    if normal(line) in ("", "silent", "silence", "pass", "stay silent", "no response"):
         return None
     return line
 

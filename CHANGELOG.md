@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+
+- Ground direct questions about the opening player, turn, dice, match points and remaining checkers in Core state. Check generated claims before adding them to the transcript. Reject speaker labels, metadata and prompt echoes in chat and taunts.
+
 ## 0.2.5
 
 - Fix table talk so BitNet speaks as Black in chat and taunts. Attribute game events and scores by side, suppress speaker labels and respect silence.

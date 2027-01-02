@@ -95,11 +95,88 @@ class TableTalk(unittest.TestCase):
 
     def test_direct_reply(self):
         t = self.table("You rolled two sixes!")
+        t.state.update(side=1, dice=[6, 6])
+        t.play(0)
         t.chat("See that?")
         self.assertEqual(
             t.snapshot()["messages"],
             [["You", "See that?"], ["BitNet", "You rolled two sixes!"]],
         )
+
+    def test_rejected_lines_never_reach_history(self):
+        for bad in (
+            "BitNet (Black) 0, Human (White) 0.",
+            "BitNet (Black) 4, Human (White) 10.",
+            "BitNet (Black) responds: Oh, but we have plenty to say.",
+            "Human (White) says: I win.",
+            "I rolled 6 and 6.",
+            "You rolled two sixes!",
+            "I have 7 checkers left.",
+            "I have 5 match points, you have 9.",
+            "Speak only as BitNet.",
+        ):
+            with self.subTest(bad=bad):
+                t = self.table(bad)
+                t.state.update(side=1, dice=[2, 3])
+                t.play(0, banter=True)
+                t.chat("can you speak?")
+                self.assertEqual(t.messages, [["You", "can you speak?"]])
+                t.player.generate = (
+                    lambda prompt, count: self.prompts.append(prompt)
+                    or "Ready when you are!"
+                )
+                t.chat("Hello")
+                self.assertEqual(t.messages[-1], ["BitNet", "Ready when you are!"])
+                self.assertNotIn(bad, ai.dialogue(t.messages))
+
+    def test_starter_and_followup(self):
+        for side, actor, other in [(-1, "I", "You"), (1, "You", "I")]:
+            t = self.table("")
+            t.game = dict(t.game, starter=side)
+            t.state.update(side=side)
+            replies = iter(
+                [other + " go first.", actor + " go first.", actor + " move next."]
+            )
+            t.player.generate = lambda prompt, count: next(replies)
+            t.chat("oh so you first?")
+            self.assertEqual(t.messages[-1], ["BitNet", actor + " go first."])
+            t.chat("what does that mean?")
+            self.assertEqual(t.messages[-1], ["BitNet", actor + " move next."])
+
+    def test_factual_answers(self):
+        for side, actor, other in [(-1, "I", "You"), (1, "You", "I")]:
+            t = self.table("")
+            t.timeline = [dict(board=e.initial(), side=side, dice=[3, 5])]
+            t.state.update(board=board({2: 4, 23: -8}), side=-side, dice=[4, 2])
+            with patch.object(t.h, "match", return_value=dict(black=5, white=2)):
+                for question, bad, good in [
+                    (
+                        "Score?",
+                        "I have 2 points and you have 5.",
+                        "I have 5 points and you have 2.",
+                    ),
+                    (
+                        "Checkers left?",
+                        "I have 8 points and you have 4.",
+                        "I have 8 checkers left and you have 4.",
+                    ),
+                    (
+                        "Last roll?",
+                        other + " rolled 3 and 5.",
+                        actor + " rolled 3 and 5.",
+                    ),
+                    (
+                        "Current dice?",
+                        other + " rolled 3 and 5.",
+                        other + " rolled 4 and 2.",
+                    ),
+                    ("Whose turn?", actor + " move next.", other + " move next."),
+                ]:
+                    replies = iter([bad, good])
+                    t.player.generate = lambda prompt, count: next(replies)
+                    t.chat(question)
+                    self.assertEqual(t.snapshot()["messages"][-1], ["BitNet", good])
+                    self.assertNotIn(["BitNet", bad], t.messages[-2:])
 
     def test_event_ownership_in_both_prompts(self):
         for side, actor, other in [
