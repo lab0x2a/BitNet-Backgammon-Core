@@ -78,7 +78,16 @@ def capture(e, ai, factory, folder):
     prompts.clear()
     rng = random.Random(45)
     human = random.Random(45)
-    with patch.object(e, "randbelow", side_effect=rng.randrange):
+
+    # Supply the same accepted dice as the historical Windows fixture.
+    # Changes to entropy consumption must not change this replay comparison.
+    def fixture_roll(opening=False):
+        while True:
+            a, b = rng.randrange(6) + 1, rng.randrange(6) + 1
+            if not opening or a != b:
+                return a, b
+
+    with patch.object(e, "roll", side_effect=fixture_roll):
         t, db = factory(folder, mock)
         try:
             states = []

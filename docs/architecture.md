@@ -2,7 +2,7 @@
 
 Windows and Web each embed one pinned copy of Core. Both provide a synchronous generator and a persistence adapter scoped to one player. Only the optional reference adapter imports sqlite3.
 
-- `engine` uses signed tuples of length 26. White (+1) travels from bar 25 down to 1, black (−1) from bar 0 up to 24. Borne-off pieces are implicit. A turn is a tuple of (source, destination, die) steps. The empty tuple represents a pass. Opening ties reroll using secrets.randbelow.
+- `engine` uses signed tuples of length 26. White (+1) travels from bar 25 down to 1, black (−1) from bar 0 up to 24. Borne-off pieces are implicit. A turn is a tuple of (source, destination, die) steps. The empty tuple represents a pass. Each live roll uses secrets.randbelow(6) for a discard count of one to six and for each die of the discarded pairs and fresh gameplay pair. Opening ties repeat the entire process. See the [dice report](dice-0.2.7.md).
 - `Table` owns a game's state, timeline, message list and banter cooldown. It obtains legal sequences directly from the engine. Indices must remain stable even when two turns share a notation or result.
 - `Player` builds unranked menus and prompts. For large menus it filters by selected step prefixes until at most 26 full turns remain, then maps the letter back to the original index. A forced black pass skips generation.
 - `History` validates saved turns by regenerating legal sequences and matching the recorded board, side, dice, choice, serialized move and final winner. It calculates game points, match totals and call statistics. It sends aggregate observations to the learning module for prompt construction.

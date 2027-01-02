@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+
+- Discard a random one to six two-dice rolls before each fresh gameplay roll. Opening doubles restart the entire process. No setting, storage change or replay migration is required. See the [dice report](docs/dice-0.2.7.md) for validation.
+
 ## 0.2.6
 
 - Ground direct questions about the opening player, turn, dice, match points and remaining checkers in Core state. Check generated claims before adding them to the transcript. Reject speaker labels, metadata and prompt echoes in chat and taunts.

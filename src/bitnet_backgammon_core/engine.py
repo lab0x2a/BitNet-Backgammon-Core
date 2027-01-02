@@ -14,9 +14,16 @@ def initial():
     return tuple(b)
 
 
+def _roll_pair():
+    return randbelow(6) + 1, randbelow(6) + 1
+
+
 def roll(opening=False):
+    """Discard one to six private pairs before each gameplay attempt."""
     while True:
-        a, b = randbelow(6) + 1, randbelow(6) + 1
+        for _ in range(randbelow(6) + 1):
+            _roll_pair()
+        a, b = _roll_pair()
         if not opening or a != b:
             return a, b
 

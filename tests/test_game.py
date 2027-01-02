@@ -2,7 +2,7 @@ from pathlib import Path
 import random
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from bitnet_backgammon_core import engine as e, player as ai, Table, SQLiteStore
 
@@ -261,8 +261,49 @@ class Rules(unittest.TestCase):
             e.points(e.initial(), 1)
 
     def test_opening_ties(self):
-        with patch("bitnet_backgammon_core.engine.randbelow", side_effect=[2, 2, 0, 5]):
+        # One discard, rejected double, then a new count and six discards.
+        draws = [0, 3, 4, 2, 2, 5] + [1, 3] * 6 + [0, 5]
+        with patch.object(e, "randbelow", side_effect=draws) as source:
             self.assertEqual(e.roll(True), (1, 6))
+            self.assertEqual(source.call_args_list, [call(6)] * len(draws))
+
+    def test_all_discard_counts_and_consecutive_doubles(self):
+        for n in range(1, 7):
+            with self.subTest(n=n):
+                attempt = [n - 1] + [0, 4] * n + [5, 5]
+                with patch.object(e, "randbelow", side_effect=attempt * 2) as source:
+                    for _ in range(2):
+                        self.assertEqual(e.roll(), (6, 6))
+                self.assertEqual(source.call_args_list, [call(6)] * (2 * (3 + 2 * n)))
+
+    def test_only_accepted_pairs_reach_game(self):
+        store = SQLiteStore()
+        self.addCleanup(store.close)
+        prompts = []
+
+        def generate(prompt, count):
+            prompts.append(prompt)
+            return "A"
+
+        # Black starts, then White, then Black. Each discard is (6,6).
+        draws = [0, 5, 5, 0, 3] + [1, 5, 5, 5, 5, 1, 2] + [0, 5, 5, 3, 4]
+        with patch.object(e, "randbelow", side_effect=draws) as source:
+            t = Table(store, generate, MODEL)
+            with patch.object(t.h, "memory", wraps=t.h.memory) as memory:
+                t.play()
+                t.play(0)
+                memory.assert_called_once_with(e.initial(), [1, 4], MODEL)
+            self.assertEqual(source.call_args_list, [call(6)] * len(draws))
+        self.assertTrue(prompts)
+        for prompt in prompts:
+            self.assertIn("Roll [1, 4]", prompt)
+            self.assertNotIn("Roll [6, 6]", prompt)
+        with patch.object(e, "randbelow", side_effect=AssertionError):
+            restored = Table(store, generate, MODEL)
+            self.assertEqual(restored.state, t.state)
+            self.assertEqual(
+                [f["dice"] for f in restored.replay()], [[1, 4], [2, 3], [4, 5]]
+            )
 
     def test_opening_counts(self):
         self.assertEqual(
