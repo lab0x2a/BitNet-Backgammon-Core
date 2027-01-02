@@ -18,12 +18,12 @@ EXPECTED = {
     "board3": "ed617c6b9c3926cb30962e684b4e3b8152aa19b22b04bfc6a5f4d5353157b5b4",
     "board4": "4470efb6262031fe9d10540980fe0197dc79b2f53aa9e7f95608698890e12f38",
     "board5": "1615ceff04b903f86a6dd2cb1dca6d5748d4dc995d834aab4ade7b1ffca9c117",
-    "tree_and_chat": "66e3348d313f3c184f527e21875e55ed8b6ed8b58e13e6a6249eb1be8784216d",
+    "tree": "dde79ba2e1df28e06848348a4014925b95c2e1971fbf5f111e6d33fc3c7f38c8",
     "invalid": "e6b2eb0cd9377a0b6bd11b87489c0a157d2ff5f29b5387ff0f3c354860cc48f8",
     "states": "7528cecf7cb648d8e7caece4ebbc8ce818e47b907f08a80465a10b85a9801534",
     "replay": "8fc99e6fd66af059607acbfe23a574f2e1a3f847d7be570135ab21986c6e582d",
     "choices": "110afd2b7ce5765f9f1e904e9b694d9d8ce64ace53ac3e4c973fba596cd3c35c",
-    "prompts": "a636407f3f4f5ed29bb744db2fbafcb95b9a84da731ce18c921cdc832194b33d",
+    "prompts": "c627d9cee398e9770259debd899a3309bf8fbe2c3fb3be9564f174f8d21734ab",
     "score": "723d0e48328c111d3d92f60e1ceb60215c7fd73587fb153b5a7c2bc64b3db6f2",
 }
 
@@ -61,8 +61,8 @@ def capture(e, ai, factory, folder):
     p = ai.Player(mock, lambda *args: None)
     b = e.initial()
     idx = p.choose(b, [3, 3], e.legal(b, -1, [3, 3]), "sample memory")
-    p.chat(b, "Opening roll", "Hello, what are we playing?")
-    result["tree_and_chat"] = fingerprint([idx, prompts])
+    # Only move prompts match v1.0.3. Table talk has separate perspective tests.
+    result["tree"] = fingerprint([idx, prompts])
     prompts.clear()
 
     def invalid(prompt, count):
@@ -100,7 +100,7 @@ def capture(e, ai, factory, folder):
             result["choices"] = fingerprint(
                 [r[0] for r in db.execute("SELECT choice FROM turns ORDER BY ply")]
             )
-            result["prompts"] = fingerprint(prompts)
+            result["prompts"] = fingerprint([p for p in prompts if p[1]])
             match = t.h.match(t.game)
             # Windows v1.0.3 predates the explicit match mode.
             if match.pop("mode", "games") != "games":

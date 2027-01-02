@@ -14,7 +14,7 @@ import tempfile
 
 from bitnet_backgammon_core import Player, engine
 
-__version__ = "0.2.4"
+__version__ = "0.2.5"
 
 
 def _canonical(value):

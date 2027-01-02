@@ -1,11 +1,13 @@
+import re
 import string
 import time
 from .engine import notation, off
 from .interfaces import Generate
 
 VOICE = (
-    "Roleplay as my mischievous rival in backgammon. Speak directly to me, "
-    "in character, one short line of dialogue only. "
+    "You are BitNet (Black), a mischievous backgammon rival. Human (White) is your opponent. "
+    "Use I for Black and you for White. Speak only as BitNet. "
+    "Give one short line in your own words without speaker labels. Never write the human's lines.\n"
 )
 GUIDE = (
     "You play black in backgammon. Bear off all 15 before white. "
@@ -34,7 +36,9 @@ class Player:
             except Exception as exc:
                 self.log(kind, time.perf_counter() - start, str(exc), False)
                 raise
-            ok = bool(reply) and (not count or (len(reply) == 1 and reply in valid))
+            ok = isinstance(reply, str) and (
+                not count or (len(reply) == 1 and reply in valid)
+            )
             self.log(kind, time.perf_counter() - start, reply, ok)
             if ok:
                 return reply
@@ -91,23 +95,26 @@ class Player:
 
     def chat(self, board, last, message, recent=(), context=""):
         facts = context or f"Last turn: {last}."
-        position = (
-            facts + f" I have {15-off(board,1)} checkers left, "
-            f"you have {15-off(board,-1)}."
-        )
+        position = facts + " " + _remaining(board)
         # A short retort or a familiar opening is fine in a direct conversation.
         seen = {normal(line) for _, line in recent}
         seen.add(normal(message))
         prompts = (
-            VOICE + dialogue(recent) + position + "\nReply to my message: " + message,
+            VOICE
+            + dialogue(recent)
+            + position
+            + "\nReply to Human (White): "
+            + message,
             VOICE
             + position
-            + "\nGive a fresh, brief response in your own words. I said: "
+            + "\nGive a fresh, brief response in your own words. Human (White): "
             + message,
         )
         for prompt in prompts:
             raw = self.ask(prompt, 0, "chat")
-            line = raw.strip().splitlines()[0].strip(' :"“”') if raw.strip() else ""
+            line = _spoken_line(raw)
+            if line is None:
+                return ""
             words = normal(line)
             if (
                 words
@@ -129,13 +136,13 @@ class Player:
 
     def banter(self, before, after, recent, used, match=None):
         facts = turn_facts(before, after, match)
-        if not facts:
-            return ""
         prompt = (
             VOICE
             + dialogue(recent)
             + facts
-            + " Tease me about this play, or stay silent."
+            + " "
+            + _remaining(after["board"])
+            + " Tease Human (White) about this play or stay silent by returning PASS."
         )
 
         # Free vocabulary on every attempt. Never substitute text for a failed reply.
@@ -143,11 +150,10 @@ class Player:
         seen.update(normal(line) for _, line in recent)
         for _ in range(2):
             raw = self.ask(prompt, 0, "banter")
-            line = raw.strip(' :"“”').splitlines()
-            line = line[0].strip() if line else ""
-            words = normal(line)
-            if "silent" in words or words in ("pass", "silence"):
+            line = _spoken_line(raw)
+            if line is None:
                 return ""
+            words = normal(line)
             if (
                 words
                 and words not in seen
@@ -169,37 +175,66 @@ def normal(line):
     return " ".join("".join(c.lower() if c.isalnum() else " " for c in line).split())
 
 
+def _spoken_line(raw):
+    """None means silence. An invalid speaker gets a fresh attempt."""
+    lines = raw.strip().splitlines()
+    if not lines:
+        return None
+    if len(lines) != 1:
+        return ""
+    line = lines[0].strip(' "\u201c\u201d')
+    if re.search(
+        r"(?:^|\s)[*_\[(']*(?:you|me|human|white|black|player(?: [12])?|opponent|user|assistant|bitnet)"
+        r"(?:\s*\((?:black|white)\))?[\])_*]*\s*[:\uff1a]",
+        line,
+        re.I,
+    ):
+        return ""
+    if normal(line) in ("", "silent", "silence", "pass", "stay silent"):
+        return None
+    return line
+
+
 def dialogue(recent):
     return "".join(
-        ("Me" if who == "You" else "You") + ": " + line[:100] + "\n"
+        ("Human (White)" if who == "You" else "BitNet (Black)")
+        + ": "
+        + " ".join(line[:100].splitlines())
+        + "\n"
         for who, line in recent[-4:]
-        if who != "Chat error"
+        if who in ("You", "BitNet")
     )
+
+
+def _remaining(board):
+    return f"Checkers remaining: BitNet (Black) {15-off(board,-1)}, Human (White) {15-off(board,1)}."
+
+
+def match_score(match):
+    if not match:
+        return ""
+    return f" Match points: BitNet (Black) {match['black']}, Human (White) {match['white']}."
 
 
 def turn_facts(before, after, match=None):
-    """Describe what happened, in the human speaker's perspective."""
+    """Describe the completed turn independently of the next player."""
     b, a, side = before["board"], after["board"], before["side"]
-    actor, other, bar = ("I", "your", 25) if side == 1 else ("You", "my", 0)
+    names = {1: "Human (White)", -1: "BitNet (Black)"}
+    actor, other = names[side], names[-side]
+    bar = 25 if side == 1 else 0
     x, y = before["dice"]
-    events = []
+    roll = f"double {x}" if x == y else f"{x} and {y}"
+    events = [f"{actor} rolled {roll}."]
     if a == b:
-        events.append("could not move")
-    if abs(a[25 - bar]) > abs(b[25 - bar]):
-        events.append(f"sent {other} checker to the bar")
+        events.append(f"{actor} could not move.")
+    hits = abs(a[25 - bar]) - abs(b[25 - bar])
+    if hits:
+        events.append(f"{actor} hit {hits} of {other}'s checkers.")
     if abs(a[bar]) < abs(b[bar]):
-        events.append("came off the bar")
+        events.append(f"{actor} came off the bar.")
     n = off(a, side) - off(b, side)
     if n:
-        events.append(f"bore off {n} with {15-off(a,side)} left")
+        events.append(f"{actor} bore off {n} with {15-off(a,side)} left.")
     if after["winner"]:
-        events.append("won the game")
-    if not events and x != y:
-        return ""
-    roll = f"double {x}" if x == y else f"{x} and {y}"
-    facts = (
-        actor + " rolled " + roll + "".join(" and " + event for event in events) + "."
-    )
-    if match and match["length"] > 1:
-        facts += f" Match points: me {match['white']}, you {match['black']}."
-    return facts
+        events.append(f"{names[after['winner']]} won the game.")
+    return " ".join(events) + match_score(match)

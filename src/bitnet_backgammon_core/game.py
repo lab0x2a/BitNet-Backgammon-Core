@@ -93,7 +93,7 @@ class Table:
                         self.timeline[-1], self.state, self.h.match(self.game)
                     )
                     if self.timeline
-                    else ""
+                    else "Opening roll." + ai.match_score(self.h.match(self.game))
                 )
                 reply = self.player.chat(
                     self.state["board"], self.state["last"], message, recent, context

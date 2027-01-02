@@ -1,6 +1,6 @@
 # BitNet Backgammon Core
 
-Version 0.2.4 packages the Windows v1.0.3 game engine, match lifecycle, BitNet prompts, experience and replay for embedding in Python 3.11+ applications. Runtime dependencies are limited to the standard library. The host supplies inference and storage. Core has no network, model download or service startup step.
+Version 0.2.5 packages the Windows v1.0.3 game engine, match lifecycle, BitNet prompts, experience and replay for embedding in Python 3.11+ applications. Runtime dependencies are limited to the standard library. The host supplies inference and storage. Core has no network, model download or service startup step.
 
 ## Use the single file
 
@@ -49,7 +49,7 @@ From the repository root in a fresh virtual environment run
 python tools/single_file.py --test
 python -m pip install build
 python -m build --sdist --wheel
-python -m pip install --no-index --find-links dist bitnet-backgammon-core==0.2.4
+python -m pip install --no-index --find-links dist bitnet-backgammon-core==0.2.5
 python -m unittest discover -s tests -v
 ```
 

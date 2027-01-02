@@ -51,6 +51,100 @@ class Chat(unittest.TestCase):
             ai.Player(broken, lambda *args: None).chat(e.initial(), "", "Hello")
 
 
+class TableTalk(unittest.TestCase):
+    def table(self, answer):
+        self.prompts = []
+
+        def generate(prompt, count):
+            if count:
+                return "A"
+            self.prompts.append(prompt)
+            return answer
+
+        store = SQLiteStore()
+        self.addCleanup(store.db.close)
+        return Table(store, generate, MODEL)
+
+    def test_display_after_either_move(self):
+        for side in (1, -1):
+            for output, accepted in [
+                ("You: Nice try, but I will be back!", False),
+                ("Human (White): What luck!", False),
+                ("BitNet: My turn!", False),
+                ("Good roll!\nYou: Thanks!", False),
+                ("You rolled well today!", True),
+                ("PASS", False),
+                ("[silent]", False),
+                ("", False),
+            ]:
+                with self.subTest(side=side, output=output):
+                    t = self.table(output)
+                    t.state.update(side=side, dice=[2, 3])
+                    t.play(0 if side == 1 else None, banter=True)
+                    expected = [["BitNet", output]] if accepted else []
+                    self.assertEqual(t.snapshot()["messages"], expected)
+                    if output in ("PASS", "[silent]", ""):
+                        self.assertEqual(len(self.prompts), 1)
+                    t.chat("Hello")
+                    self.assertEqual(
+                        t.snapshot()["messages"], expected + [["You", "Hello"]]
+                    )
+                    actor = "Human (White)" if side == 1 else "BitNet (Black)"
+                    for prompt in self.prompts:
+                        self.assertIn(actor + " rolled 2 and 3.", prompt)
+
+    def test_direct_reply(self):
+        t = self.table("You rolled two sixes!")
+        t.chat("See that?")
+        self.assertEqual(
+            t.snapshot()["messages"],
+            [["You", "See that?"], ["BitNet", "You rolled two sixes!"]],
+        )
+
+    def test_event_ownership_in_both_prompts(self):
+        for side, actor, other in [
+            (1, "Human (White)", "BitNet (Black)"),
+            (-1, "BitNet (Black)", "Human (White)"),
+        ]:
+
+            def orient(b):
+                return b if side == 1 else tuple(-x for x in reversed(b))
+
+            for start, end, event in [
+                (
+                    {6: 2, 4: -1, 20: -3},
+                    {1: 1, 6: 1, 0: -1, 20: -3},
+                    f"{actor} hit 1 of {other}'s checkers.",
+                ),
+                (
+                    {1: 1, 20: -4},
+                    {20: -4},
+                    f"{actor} bore off 1 with 0 left. {actor} won the game.",
+                ),
+            ]:
+                t = self.table("What a race!")
+                b = orient(board(end))
+                t.timeline = [dict(board=orient(board(start)), side=side, dice=[2, 3])]
+                t.state.update(board=b, winner=side if e.off(b, side) == 15 else None)
+                with patch.object(
+                    t.h, "match", return_value=dict(black=5, white=2, length=7)
+                ):
+                    t._message()
+                    t.chat("What happened?")
+                self.assertGreaterEqual(len(self.prompts), 2)
+                for prompt in self.prompts:
+                    self.assertIn(event, prompt)
+                    self.assertIn(
+                        "Match points: BitNet (Black) 5, Human (White) 2.", prompt
+                    )
+                    n = 2 if 6 in start else 0
+                    black, white = (4, n) if side == 1 else (n, 4)
+                    self.assertIn(
+                        f"Checkers remaining: BitNet (Black) {black}, Human (White) {white}.",
+                        prompt,
+                    )
+
+
 class Rules(unittest.TestCase):
     def test_equivalent_bear_off_orders_and_reactions(self):
         b = board({1: 7, 2: 3, 18: -3, 19: -3, 20: -2, 21: -1, 22: -3, 23: -1, 24: -2})

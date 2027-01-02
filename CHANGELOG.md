@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Fix table talk so BitNet speaks as Black in chat and taunts. Attribute game events and scores by side, suppress speaker labels and respect silence.
+
 ## 0.2.4
 
 - Update the optional trainer from PyYAML 6.0.3 to 6.0.5 and check the resolved pin during the dependency audit. Gameplay, replay formats and public APIs are unchanged.
